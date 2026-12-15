@@ -8,7 +8,6 @@ import io.leangen.geantyref.TypeToken;
 import net.mattlabs.mauvelist.common.config.ConfigurateFormat;
 import net.mattlabs.mauvelist.common.config.ConfigurateManager;
 import net.mattlabs.mauvelist.common.records.ApiRequest;
-import net.mattlabs.mauvelist.common.records.NotificationType;
 import net.mattlabs.mauvelist.common.records.WebSocketNotification;
 
 import java.lang.reflect.ParameterizedType;
@@ -27,7 +26,7 @@ import java.util.logging.Logger;
 public class ClientCommunicationManager {
 
     private final HttpClient httpClient;
-    private final String baseUrl;
+    private final String baseUrl, clientID;
     private final ObjectMapper mapper;
     private final Logger logger;
     private final ConfigurateManager configurateManager;
@@ -38,8 +37,10 @@ public class ClientCommunicationManager {
     private volatile WebSocket webSocket;
     private volatile Instant lastWebSocketPing, lastWebSocketResponse;
     private final AtomicBoolean webSocketConnecting, synchronizing;
+    private final ClientType clientType;
 
-    public ClientCommunicationManager(String baseUrl, Logger logger, ConfigurateManager configurateManager) {
+    public ClientCommunicationManager(String baseUrl, String clientID, ClientType clientType,
+                                      Logger logger, ConfigurateManager configurateManager) {
         this.logger = logger;
         logger.info("Initializing communication...");
 
@@ -50,6 +51,8 @@ public class ClientCommunicationManager {
         // HTTP
         this.baseUrl = baseUrl;
         this.httpClient = HttpClient.newHttpClient();
+        this.clientID = clientID;
+        this.clientType = clientType;
 
         // JSON mapping with ISO time format
         mapper = new ObjectMapper();
@@ -176,7 +179,7 @@ public class ClientCommunicationManager {
     public <T> CompletableFuture<Boolean> sendPostRequest(ApiRequest<T> request) {
         try {
             String url = baseUrl + request.endpoint();
-            String body = mapper.writeValueAsString(request.body());
+            String body = request.body() == null ? null : mapper.writeValueAsString(request.body());
 
             return sendRequest(url, RequestType.POST, body, true);
         }
@@ -198,15 +201,18 @@ public class ClientCommunicationManager {
 
     private CompletableFuture<Boolean> sendRequest(String url, RequestType requestType, String body, boolean queueOnFailure) {
         // Build request
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("X-Client-ID", clientID)
+                .header("X-Client-Type", clientType.name());
+
         HttpRequest request = switch (requestType) {
-            case GET -> HttpRequest.newBuilder()
-                    .uri(URI.create(url))
+            case GET -> builder
                     .GET()
                     .build();
-            case POST -> HttpRequest.newBuilder()
-                    .uri(URI.create(url))
+            case POST -> builder
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .POST(body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
                     .build();
         };
 
@@ -277,9 +283,15 @@ public class ClientCommunicationManager {
                         try {
                             WebSocketNotification notification = mapper.readValue(textBuffer.toString(), WebSocketNotification.class);
 
-                            if (notification.notificationType() == NotificationType.CHANGES_AVAILABLE) {
-                                logger.info("MauveList API notified changes are available!");
-                                synchronize();
+                            switch (notification.notificationType()) {
+                                case CHANGES_AVAILABLE:
+                                    logger.info("MauveList API notified changes are available!");
+                                    synchronize();
+                                    break;
+
+                                case IMPORT:
+                                    logger.info("MauveList API notified import initialized!");
+                                    break;
                             }
                         }
                         catch (JsonProcessingException e) {
@@ -325,7 +337,10 @@ public class ClientCommunicationManager {
                 }
             };
 
-            httpClient.newWebSocketBuilder().buildAsync(URI.create(url), listener)
+            httpClient.newWebSocketBuilder()
+                    .header("X-Client-ID", clientID)
+                    .header("X-Client-Type", clientType.name())
+                    .buildAsync(URI.create(url), listener)
                     .whenComplete((result, error) -> {
                         webSocketConnecting.set(false);
 

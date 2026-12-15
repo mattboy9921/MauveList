@@ -16,8 +16,8 @@ public class UserController {
     private final UserManager userManager;
     private final Logger logger;
 
-    public UserController() {
-        userManager = new UserManager();
+    public UserController(UserManager userManager) {
+        this.userManager = userManager;
         logger = MauveListAPI.getInstance().getLogger();
     }
 

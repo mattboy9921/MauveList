@@ -4,18 +4,23 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson;
+import net.mattlabs.mauvelist.api.UserManager;
 
 import java.util.UUID;
 
 public class CommunicationManager {
 
     private final Javalin app;
+    private final UserManager userManager;
     private final UserController userController;
+    private final ImportController importController;
     private final NotificationManager notificationManager;
 
     public CommunicationManager() {
-        userController = new UserController();
+        userManager = new UserManager();
+        userController = new UserController(userManager);
         notificationManager = new NotificationManager();
+        importController = new ImportController(userManager, notificationManager);
 
         app = Javalin.create(config -> {
             // JSON Mapping with ISO time format
@@ -37,6 +42,8 @@ public class CommunicationManager {
             config.routes.post("/api/v1/users/discord/{discordUserID}/activity", userController::discordActivity);
 
             config.routes.get("/api/v1/change-events", new ChangeEventController()::getEvents);
+
+            config.routes.post("/api/v1/import", importController::initiateImport);
 
             config.routes.ws("/api/v1/notifications", ws -> {
                 ws.onConnect(notificationManager::connect);

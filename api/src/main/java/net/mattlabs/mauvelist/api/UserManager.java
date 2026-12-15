@@ -45,4 +45,24 @@ public class UserManager {
             userRepository.createUserFromDiscordAccount(discordUserID, username, lastSeenAt, preexisting);
         }
     }
+
+    public User getOrCreateUserFromMinecraftAccount(UUID uuid, String username, Instant lastSeenAt, boolean preexisting) {
+        User user = userRepository.findUserByMinecraftUUID(uuid);
+
+        if (user == null) {
+            return userRepository.createUserFromMinecraftAccount(uuid, username, lastSeenAt, preexisting);
+        }
+
+        return user;
+    }
+
+    public User getOrCreateUserFromDiscordUserID(long discordUserID, String username, Instant lastSeenAt, boolean preexisting) {
+        User user = userRepository.findUserByDiscordUserID(discordUserID);
+
+        if (user == null) {
+            return userRepository.createUserFromDiscordAccount(discordUserID, username, lastSeenAt, preexisting);
+        }
+
+        return user;
+    }
 }

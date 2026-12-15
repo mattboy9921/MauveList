@@ -2,12 +2,16 @@ package net.mattlabs.mauvelist.discord;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 import net.mattlabs.mauvelist.common.communication.ClientCommunicationManager;
+import net.mattlabs.mauvelist.common.communication.ClientType;
 import net.mattlabs.mauvelist.common.config.ConfigTools;
 import net.mattlabs.mauvelist.common.config.ConfigurateManager;
 import net.mattlabs.mauvelist.common.logging.LoggingTools;
 import net.mattlabs.mauvelist.discord.config.Config;
+import net.mattlabs.mauvelist.discord.listeners.SlashCommandListener;
 import net.mattlabs.mauvelist.discord.listeners.UserActivityListener;
 
 import java.nio.file.Path;
@@ -59,8 +63,9 @@ public class MauveListDiscord {
             String hostname = config.getConnection().getHostname();
             int port = config.getConnection().getPort();
             String baseURL = "http://" + hostname + ":" + port;
+            String clientID = config.getConnection().getClientID();
 
-            clientCommunicationManager = new ClientCommunicationManager(baseURL, logger, configurateManager);
+            clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.DISCORD, logger, configurateManager);
 
             initializeDiscord();
         }
@@ -96,9 +101,14 @@ public class MauveListDiscord {
                                     GatewayIntent.GUILD_MEMBERS
                             )
                     )
-                    .addEventListeners(new UserActivityListener())
+                    .addEventListeners(new UserActivityListener(), new SlashCommandListener())
                     .build()
                     .awaitReady();
+
+            // Commands
+            CommandListUpdateAction commands = jda.updateCommands();
+
+            commands.addCommands(Commands.slash("import", "Triggers a user data import for MauveList")).queue();
 
             logger.info("Discord connection successful!");
         }
@@ -113,5 +123,13 @@ public class MauveListDiscord {
 
     public ClientCommunicationManager getClientCommunicationManager() {
         return clientCommunicationManager;
+    }
+
+    public JDA getJda() {
+        return jda;
+    }
+
+    public Config getConfig() {
+        return config;
     }
 }

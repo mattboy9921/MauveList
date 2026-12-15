@@ -2,6 +2,7 @@ package net.mattlabs.mauvelist.api;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class User {
@@ -41,6 +42,10 @@ public class User {
 
     public void setMinecraftAccounts(List<MinecraftAccount> minecraftAccounts) {
         this.minecraftAccounts = minecraftAccounts;
+    }
+
+    public void setMinecraftAccounts(MinecraftAccount... minecraftAccounts) {
+        setMinecraftAccounts(Arrays.asList(minecraftAccounts));
     }
 
     public void setDiscordAccount(DiscordAccount discordAccount) {

@@ -39,4 +39,20 @@ public class Config {
     public String getBotToken() {
         return botToken;
     }
+
+    @Setting(value = "guild-id")
+    @Comment("\nThe guild ID of the guild the bot is in")
+    private String guildID = "paste-your-guild-id-here";
+
+    public long getGuildID() {
+        return Long.parseLong(this.guildID);
+    }
+
+    @Setting(value = "member-role-id")
+    @Comment("\nThe role ID of the membership role")
+    private String memberRoleID = "paste-your-role-id-here";
+
+    public long getMemberRoleID() {
+        return Long.parseLong(this.memberRoleID);
+    }
 }

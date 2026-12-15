@@ -1,13 +1,21 @@
 package net.mattlabs.mauvelist.plugin;
 
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.mattlabs.mauvelist.common.communication.ClientCommunicationManager;
+import net.mattlabs.mauvelist.common.communication.ClientType;
 import net.mattlabs.mauvelist.common.config.ConfigTools;
 import net.mattlabs.mauvelist.common.config.ConfigurateManager;
+import net.mattlabs.mauvelist.plugin.commands.ImportCommand;
 import net.mattlabs.mauvelist.plugin.config.Config;
 import net.mattlabs.mauvelist.plugin.listeners.JoinListener;
 import net.mattlabs.mauvelist.plugin.listeners.LeaveListener;
+import net.milkbowl.vault.permission.Permission;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.incendo.cloud.Command;
+import org.incendo.cloud.execution.ExecutionCoordinator;
+import org.incendo.cloud.paper.PaperCommandManager;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -19,6 +27,8 @@ public class MauveList extends JavaPlugin {
     private Config config;
     private static MauveList instance;
     private ClientCommunicationManager clientCommunicationManager;
+    private PaperCommandManager<CommandSourceStack> commandManager;
+    private Permission permission;
 
     public void onEnable() {
         instance = this;
@@ -27,6 +37,8 @@ public class MauveList extends JavaPlugin {
         logger.info("Starting Mauvelist plugin...");
 
         try {
+            initializeVault();
+
             configurateManager = new ConfigurateManager(getDataFolder(), getLogger());
             config = ConfigTools.initializeConfig(
                     getDataPath(),
@@ -38,12 +50,15 @@ public class MauveList extends JavaPlugin {
             String hostname = config.getConnection().getHostname();
             int port = config.getConnection().getPort();
             String baseURL = "http://" + hostname + ":" + port;
+            String clientID = config.getConnection().getClientID();
 
-            clientCommunicationManager = new ClientCommunicationManager(baseURL, logger, configurateManager);
+            clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.MINECRAFT, logger, configurateManager);
 
             // Register listeners
             getServer().getPluginManager().registerEvents(new JoinListener(), this);
             getServer().getPluginManager().registerEvents(new LeaveListener(), this);
+
+            initializeCommands();
         }
         catch (Exception e) {
             logger.log(Level.SEVERE, "MauveList plugin startup failed!", e);
@@ -61,6 +76,44 @@ public class MauveList extends JavaPlugin {
         logger.info("MauveList plugin disabled!");
     }
 
+    private void initializeVault() {
+        logger.info("Initializing Vault...");
+
+        if (Bukkit.getPluginManager().getPlugin("Vault") == null)
+            throw new IllegalStateException("Vault dependency not found!");
+
+        RegisteredServiceProvider<Permission> permissionProvider = getServer().getServicesManager().getRegistration(Permission.class);
+        permission = permissionProvider.getProvider();
+        if (permission == null) throw new IllegalStateException("Vault initialization failed!");
+
+        logger.info("Vault initialized!");
+    }
+
+    private void initializeDiscordSRV() {
+        logger.info("Initializing DiscordSRV...");
+
+        if (Bukkit.getPluginManager().getPlugin("DiscordSRV") == null)
+            throw new IllegalStateException("DiscordSRV dependency not found!");
+
+        logger.info("DiscordSRV initialized!");
+    }
+
+    private void initializeCommands() {
+        logger.info("Initializing commands...");
+
+         commandManager = PaperCommandManager.builder()
+                .executionCoordinator(ExecutionCoordinator.asyncCoordinator())
+                .buildOnEnable(this);
+
+        // Set up builder
+        Command.Builder<CommandSourceStack> builder = commandManager.commandBuilder("mauvelist", "ml");
+
+        // Initialize commands
+        new ImportCommand(commandManager, builder);
+
+         logger.info("Commands initialized!");
+    }
+
     public static MauveList getInstance() {
         return instance;
     }
@@ -71,5 +124,9 @@ public class MauveList extends JavaPlugin {
 
     public ConfigurateManager getConfigurateManager() {
         return configurateManager;
+    }
+
+    public Permission getPermission() {
+        return permission;
     }
 }

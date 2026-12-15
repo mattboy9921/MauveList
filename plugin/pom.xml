@@ -45,6 +45,16 @@
             <id>sponge</id>
             <url>https://repo.spongepowered.org/maven</url>
         </repository>
+        <!-- For Vault -->
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+        <!-- For DiscordSRV -->
+        <repository>
+            <id>Scarsz-Nexus</id>
+            <url>https://nexus.scarsz.me/content/groups/public/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -71,6 +81,26 @@
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
             <version>2.22.3</version>
+        </dependency>
+        <!-- For Cloud Command Framework -->
+        <dependency>
+            <groupId>org.incendo</groupId>
+            <artifactId>cloud-paper</artifactId>
+            <version>2.0.1</version>
+        </dependency>
+        <!-- For Vault -->
+        <dependency>
+            <groupId>com.github.MilkBowl</groupId>
+            <artifactId>VaultAPI</artifactId>
+            <version>1.7</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- For DiscordSRV -->
+        <dependency>
+            <groupId>com.discordsrv</groupId>
+            <artifactId>discordsrv</artifactId>
+            <version>1.30.5</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 
@@ -112,6 +142,16 @@
                         <relocation>
                             <pattern>org.spongepowered.configurate</pattern>
                             <shadedPattern>net.mattlabs.mauvelist.libs.org.spongepowered.configurate</shadedPattern>
+                        </relocation>
+                        <!-- Cloud -->
+                        <relocation>
+                            <pattern>org.incendo</pattern>
+                            <shadedPattern>net.mattlabs.mauvelist.libs.org.incendo</shadedPattern>
+                        </relocation>
+                        <!-- Vault -->
+                        <relocation>
+                            <pattern>com.github.MilkBowl</pattern>
+                            <shadedPattern>net.mattlabs.mauvelist.libs.com.github.MilkBowl</shadedPattern>
                         </relocation>
                     </relocations>
                     <!-- Fix signed dependency JARs -->

@@ -5,36 +5,74 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.websocket.WsContext;
 import io.javalin.websocket.WsErrorContext;
 import net.mattlabs.mauvelist.api.MauveListAPI;
+import net.mattlabs.mauvelist.common.communication.ClientType;
 import net.mattlabs.mauvelist.common.records.NotificationType;
 import net.mattlabs.mauvelist.common.records.WebSocketNotification;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public class NotificationManager {
 
     private final Logger logger;
-    private final Set<WsContext> connections;
+    private final Map<String, ConnectedClient> connections;
 
     public NotificationManager() {
         logger = MauveListAPI.getInstance().getLogger();
-        connections = ConcurrentHashMap.newKeySet();
+        connections = new ConcurrentHashMap<>();
     }
 
     public void connect(WsContext context) {
-        logger.info("WebSocket connection connected: " + context.host());
-        connections.add(context);
+        // Check client identification headers
+        String clientID = context.header("X-Client-ID");
+        String clientTypeString = context.header("X-Client-Type");
+
+        if (clientID == null || clientID.isBlank() || clientTypeString == null) {
+            context.closeSession(1008, "Missing client identification");
+            return;
+        }
+
+        ClientType clientType;
+        try {
+            clientType = ClientType.valueOf(clientTypeString);
+        }
+        catch (IllegalArgumentException e) {
+            context.closeSession(1008, "Unknown client type");
+            return;
+        }
+
+        // Store connection, replacing existing
+        ConnectedClient client = new ConnectedClient(clientID, clientType, context);
+        ConnectedClient previousClient = connections.put(clientID, client);
+
+        if  (previousClient != null) {
+            previousClient.context().closeSession(1008, "Connection replaced");
+        }
+
+        logger.info("WebSocket connection connected: " + clientID + " (" + clientType + ")");
     }
 
     public void disconnect(WsContext context) {
-        logger.info("WebSocket connection disconnected: " + context.host());
-        connections.remove(context);
+        String clientID = context.header("X-Client-ID");
+
+        if (clientID == null) return;
+
+        connections.computeIfPresent(clientID, (id, client) -> {
+            if (client.context().equals(context)) {
+                logger.info("WebSocket connection disconnected: " + clientID);
+                return null;
+            }
+
+            return client;
+        });
     }
 
     public void error(WsErrorContext context) {
         logger.info("WebSocket connection error: " + context.error().getMessage());
-        connections.remove(context);
+        disconnect(context);
     }
 
     public void notifyChangesAvailable() {
@@ -44,11 +82,35 @@ public class NotificationManager {
 
         try {
             String json = mapper.writeValueAsString(new WebSocketNotification(NotificationType.CHANGES_AVAILABLE));
-            for (WsContext connection : connections) {
-                connection.send(json);
+            for (ConnectedClient client : connections.values()) {
+                client.context().send(json);
             }
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Error parsing notification JSON", e);
         }
+    }
+
+    public void notifyImport(Set<String> clientsToNotify) {
+        logger.info("Notifying " + clientsToNotify.size() + " WebSocket client" + (clientsToNotify.size() != 1 ? "s" : "") + " import initiated...");
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        try {
+            String json = mapper.writeValueAsString(new WebSocketNotification(NotificationType.IMPORT));
+            for (String clientID : clientsToNotify) {
+                ConnectedClient client = connections.get(clientID);
+                client.context().send(json);
+            }
+        }
+        catch (JsonProcessingException e) {
+            throw new RuntimeException("Error parsing notification JSON", e);
+        }
+    }
+
+    public Set<String> getConnectedClientIDs(ClientType clientType) {
+        return connections.values().stream()
+                .filter(client -> client.clientType() == clientType)
+                .map(ConnectedClient::clientID)
+                .collect(Collectors.toUnmodifiableSet());
     }
 }

@@ -200,21 +200,25 @@ public class UserRepository {
         }
     }
 
-    public void createUserFromMinecraftAccount(UUID uuid, String username, Instant lastSeenAt, boolean preexisting) {
+    public User createUserFromMinecraftAccount(UUID uuid, String username, Instant lastSeenAt, boolean preexisting) {
         // Get connection
         try (Connection connection = databaseManager.getConnection()) {
             // Don't commit changes until all queries succeed
             connection.setAutoCommit(false);
 
             try {
-                long userID = createUser(connection, preexisting);
+                User user = createUser(connection, preexisting);
 
-                MinecraftAccount minecraftAccount = new MinecraftAccount(userID, uuid, username, lastSeenAt);
+                MinecraftAccount minecraftAccount = new MinecraftAccount(user.getId(), uuid, username, lastSeenAt);
                 createMinecraftAccount(connection, minecraftAccount);
 
+                user.setMinecraftAccounts(minecraftAccount);
+
                 connection.commit();
+
+                return user;
             }
-            catch (SQLException e) {
+            catch (SQLException | RuntimeException e) {
                 // Rollback if failure
                 connection.rollback();
                 throw e;
@@ -225,21 +229,25 @@ public class UserRepository {
         }
     }
 
-    public void createUserFromDiscordAccount(long discordUserID, String username, Instant lastSeenAt, boolean preexisting) {
+    public User createUserFromDiscordAccount(long discordUserID, String username, Instant lastSeenAt, boolean preexisting) {
         // Get connection
         try (Connection connection = databaseManager.getConnection()) {
             // Don't commit changes until all queries succeed
             connection.setAutoCommit(false);
 
             try {
-                long userID = createUser(connection, preexisting);
+                User user = createUser(connection, preexisting);
 
-                DiscordAccount discordAccount = new DiscordAccount(userID, discordUserID, username, lastSeenAt);
+                DiscordAccount discordAccount = new DiscordAccount(discordUserID, discordUserID, username, lastSeenAt);
                 createDiscordAccount(connection, discordAccount);
 
+                user.setDiscordAccount(discordAccount);
+
                 connection.commit();
+
+                return user;
             }
-            catch (SQLException e) {
+            catch (SQLException | RuntimeException e) {
                 // Rollback if failure
                 connection.rollback();
                 throw e;
@@ -250,15 +258,17 @@ public class UserRepository {
         }
     }
 
-    private long createUser(Connection connection, boolean preexisting) throws SQLException {
+    private User createUser(Connection connection, boolean preexisting) throws SQLException {
         String query = """
-                INSERT INTO users (preexisting) VALUES (?)
+                INSERT INTO users (created_at, preexisting) VALUES (?)
                 """;
 
         // Create user statement
         try (PreparedStatement statement = connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
-            // Set value in query string
-            statement.setBoolean(1, preexisting);
+            // Set values in query string
+            Instant createdAt = Instant.now();
+            statement.setTimestamp(1, Timestamp.from(createdAt), utcCalendar);
+            statement.setBoolean(2, preexisting);
 
             // Execute
             statement.executeUpdate();
@@ -266,7 +276,7 @@ public class UserRepository {
             // Try to get the new user ID
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (keys.next()) {
-                    return keys.getLong(1);
+                    return new User(keys.getLong(1), createdAt, preexisting);
                 }
                 else {
                     throw new SQLException("Failed to retrieve generated user ID");

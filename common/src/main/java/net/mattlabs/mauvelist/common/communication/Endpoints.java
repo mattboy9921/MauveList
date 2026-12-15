@@ -16,4 +16,8 @@ public final class Endpoints {
     public static String discordActivity(long discordUserID) {
         return basePath + "/users/discord/" + discordUserID + "/activity";
     }
+
+    public static String initiateImport() {
+        return basePath + "/import";
+    }
 }
