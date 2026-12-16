@@ -260,7 +260,7 @@ public class UserRepository {
 
     private User createUser(Connection connection, boolean preexisting) throws SQLException {
         String query = """
-                INSERT INTO users (created_at, preexisting) VALUES (?)
+                INSERT INTO users (created_at, preexisting) VALUES (?, ?)
                 """;
 
         // Create user statement
