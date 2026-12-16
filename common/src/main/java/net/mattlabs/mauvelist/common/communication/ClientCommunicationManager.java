@@ -19,6 +19,7 @@ import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
@@ -290,7 +291,8 @@ public class ClientCommunicationManager {
                                     break;
 
                                 case IMPORT:
-                                    logger.info("MauveList API notified import initialized!");
+                                    UUID importID = mapper.convertValue(notification.body(), UUID.class);
+                                    logger.info("MauveList API notified import initialized! Import ID: " + importID);
                                     break;
                             }
                         }

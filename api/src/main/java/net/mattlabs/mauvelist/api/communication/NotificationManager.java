@@ -11,6 +11,7 @@ import net.mattlabs.mauvelist.common.records.WebSocketNotification;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -81,7 +82,7 @@ public class NotificationManager {
         ObjectMapper mapper = new ObjectMapper();
 
         try {
-            String json = mapper.writeValueAsString(new WebSocketNotification(NotificationType.CHANGES_AVAILABLE));
+            String json = mapper.writeValueAsString(new WebSocketNotification<Void>(NotificationType.CHANGES_AVAILABLE));
             for (ConnectedClient client : connections.values()) {
                 client.context().send(json);
             }
@@ -90,13 +91,13 @@ public class NotificationManager {
         }
     }
 
-    public void notifyImport(Set<String> clientsToNotify) {
+    public void notifyImport(Set<String> clientsToNotify, UUID importID) {
         logger.info("Notifying " + clientsToNotify.size() + " WebSocket client" + (clientsToNotify.size() != 1 ? "s" : "") + " import initiated...");
 
         ObjectMapper mapper = new ObjectMapper();
 
         try {
-            String json = mapper.writeValueAsString(new WebSocketNotification(NotificationType.IMPORT));
+            String json = mapper.writeValueAsString(new WebSocketNotification<UUID>(NotificationType.IMPORT, importID));
             for (String clientID : clientsToNotify) {
                 ConnectedClient client = connections.get(clientID);
                 client.context().send(json);

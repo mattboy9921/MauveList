@@ -37,8 +37,10 @@ public class ImportManager {
         allCients.addAll(minecraftClients);
         allCients.addAll(discordClients);
 
-        notificationManager.notifyImport(allCients);
+        UUID importID = activeImport.getImportID();
 
-        return activeImport.getImportID();
+        notificationManager.notifyImport(allCients, importID);
+
+        return importID;
     }
 }
