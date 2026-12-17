@@ -30,6 +30,7 @@ public class MauveListDiscord {
     private JDA jda;
     private final AtomicBoolean stopping = new AtomicBoolean(false);
     private static MauveListDiscord instance;
+    private ImportManager importManager;
 
     public MauveListDiscord() {
         instance = this;
@@ -66,6 +67,9 @@ public class MauveListDiscord {
             String clientID = config.getConnection().getClientID();
 
             clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.DISCORD, logger, configurateManager);
+
+            importManager = new ImportManager();
+            clientCommunicationManager.setInputHandler(importManager::handleImport);
 
             initializeDiscord();
         }
@@ -131,5 +135,9 @@ public class MauveListDiscord {
 
     public Config getConfig() {
         return config;
+    }
+
+    public Logger getLogger() {
+        return logger;
     }
 }

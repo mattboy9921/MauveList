@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 public class ClientCommunicationManager {
@@ -39,6 +40,7 @@ public class ClientCommunicationManager {
     private volatile Instant lastWebSocketPing, lastWebSocketResponse;
     private final AtomicBoolean webSocketConnecting, synchronizing;
     private final ClientType clientType;
+    private Consumer<UUID> importHandler;
 
     public ClientCommunicationManager(String baseUrl, String clientID, ClientType clientType,
                                       Logger logger, ConfigurateManager configurateManager) {
@@ -292,7 +294,13 @@ public class ClientCommunicationManager {
 
                                 case IMPORT:
                                     UUID importID = mapper.convertValue(notification.body(), UUID.class);
+
                                     logger.info("MauveList API notified import initialized! Import ID: " + importID);
+
+                                    if (importHandler != null) {
+                                        importHandler.accept(importID);
+                                    }
+
                                     break;
                             }
                         }
@@ -368,5 +376,9 @@ public class ClientCommunicationManager {
         }
 
         return Duration.between(lastWebSocketResponse, Instant.now()).getSeconds() < 30;
+    }
+
+    public void setInputHandler(Consumer<UUID> importHandler) {
+        this.importHandler = importHandler;
     }
 }

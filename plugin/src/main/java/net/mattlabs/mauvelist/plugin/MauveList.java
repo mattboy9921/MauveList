@@ -29,6 +29,7 @@ public class MauveList extends JavaPlugin {
     private ClientCommunicationManager clientCommunicationManager;
     private PaperCommandManager<CommandSourceStack> commandManager;
     private Permission permission;
+    private ImportManager importManager;
 
     public void onEnable() {
         instance = this;
@@ -53,6 +54,9 @@ public class MauveList extends JavaPlugin {
             String clientID = config.getConnection().getClientID();
 
             clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.MINECRAFT, logger, configurateManager);
+
+            importManager = new ImportManager();
+            clientCommunicationManager.setInputHandler(importManager::handleImport);
 
             // Register listeners
             getServer().getPluginManager().registerEvents(new JoinListener(), this);
