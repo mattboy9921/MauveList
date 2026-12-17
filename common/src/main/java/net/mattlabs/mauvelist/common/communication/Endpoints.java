@@ -20,4 +20,8 @@ public final class Endpoints {
     public static String initiateImport() {
         return basePath + "/import";
     }
+
+    public static String importData(UUID importID) {
+        return basePath + "/import/" + importID + "/data";
+    }
 }

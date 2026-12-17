@@ -24,34 +24,6 @@ public class SlashCommandListener extends ListenerAdapter {
 
                     hook.sendMessage("MauveList user data import requested.").queue();
                 });
-//                List<DiscordImportRecord> discordImportRecords = new ArrayList<>();
-//
-//                JDA jda = MauveListDiscord.getInstance().getJda();
-//
-//                long guildID = MauveListDiscord.getInstance().getConfig().getGuildID();
-//                Guild guild = jda.getGuildById(guildID);
-//
-//                long memberRoleID = MauveListDiscord.getInstance().getConfig().getMemberRoleID();
-//                Role memberRole = guild.getRoleById(memberRoleID);
-//
-//                if (guild != null) {
-//                    event.deferReply(true).queue(hook -> {
-//                        guild.loadMembers().onSuccess(members -> {
-//                            for (Member member : members) {
-//                                long discordUserID = member.getUser().getIdLong();
-//                                String discordUsername = member.getUser().getName();
-//                                boolean isMember = member.getRoles().contains(memberRole);
-//
-//                                discordImportRecords.add(new DiscordImportRecord(discordUserID, discordUsername, isMember));
-//                            }
-//
-//                            hook.sendMessage("MauveList user data import requested." +
-//                                    "\nTotal count: " + discordImportRecords.size()).queue();
-//                        }).onError(error -> {
-//                            hook.sendMessage("Failed to load guild members.").queue();
-//                        });
-//                    });
-//                }
         }
     }
 }

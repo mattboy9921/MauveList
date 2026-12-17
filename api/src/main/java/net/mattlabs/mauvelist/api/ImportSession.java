@@ -4,9 +4,7 @@ import net.mattlabs.mauvelist.common.records.DiscordImportRecord;
 import net.mattlabs.mauvelist.common.records.MinecraftImportRecord;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public class ImportSession {
 
@@ -15,14 +13,16 @@ public class ImportSession {
 
     private final Set<String> minecraftClients, discordClients;
 
-    private List<MinecraftImportRecord> minecraftRecords;
-    private List<DiscordImportRecord> discordRecords;
+    private Map<String, List<MinecraftImportRecord>> minecraftRecords;
+    private Map<String, List<DiscordImportRecord>> discordRecords;
 
     public ImportSession(Set<String> minecraftClients, Set<String> discordClients) {
-        this.importID = UUID.randomUUID();
-        this.createdAt = Instant.now();
+        importID = UUID.randomUUID();
+        createdAt = Instant.now();
         this.minecraftClients = minecraftClients;
         this.discordClients = discordClients;
+        minecraftRecords = new HashMap<>();
+        discordRecords = new HashMap<>();
     }
 
     public UUID getImportID() {
@@ -33,19 +33,31 @@ public class ImportSession {
         return createdAt;
     }
 
-    public List<MinecraftImportRecord> getMinecraftRecords() {
+    public Map<String, List<MinecraftImportRecord>> getMinecraftRecords() {
         return minecraftRecords;
     }
 
-    public List<DiscordImportRecord> getDiscordRecords() {
+    public Map<String, List<DiscordImportRecord>> getDiscordRecords() {
         return discordRecords;
     }
 
-    public void setMinecraftRecords(List<MinecraftImportRecord> minecraftRecords) {
-        this.minecraftRecords = minecraftRecords;
+    public void setMinecraftRecords(String clientID, List<MinecraftImportRecord> records) {
+        if (!minecraftClients.contains(clientID)) {
+            throw new IllegalArgumentException("Unexpected Minecraft client: " + clientID);
+        }
+
+        minecraftRecords.put(clientID, records);
     }
 
-    public void setDiscordRecords(List<DiscordImportRecord> discordRecords) {
-        this.discordRecords = discordRecords;
+    public void setDiscordRecords(String clientID, List<DiscordImportRecord> records) {
+        if (!discordClients.contains(clientID)) {
+            throw new IllegalArgumentException("Unexpected Discord client: " + clientID);
+        }
+
+        discordRecords.put(clientID, records);
+    }
+
+    public boolean isReady() {
+        return minecraftRecords.keySet().containsAll(minecraftClients) && discordRecords.keySet().containsAll(discordClients);
     }
 }

@@ -44,6 +44,7 @@ public class CommunicationManager {
             config.routes.get("/api/v1/change-events", new ChangeEventController()::getEvents);
 
             config.routes.post("/api/v1/import", importController::initiateImport);
+            config.routes.post("/api/v1/import/{importID}/data", importController::importData);
 
             config.routes.ws("/api/v1/notifications", ws -> {
                 ws.onConnect(notificationManager::connect);

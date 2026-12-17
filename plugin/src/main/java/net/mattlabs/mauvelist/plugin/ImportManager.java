@@ -1,21 +1,66 @@
 package net.mattlabs.mauvelist.plugin;
 
+import github.scarsz.discordsrv.DiscordSRV;
+import net.mattlabs.mauvelist.common.communication.ClientCommunicationManager;
+import net.mattlabs.mauvelist.common.communication.Endpoints;
+import net.mattlabs.mauvelist.common.records.ApiRequest;
+import net.mattlabs.mauvelist.common.records.MinecraftImportRecord;
+import net.mattlabs.mauvelist.common.records.MinecraftImportRequest;
+import net.milkbowl.vault.permission.Permission;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 
 public class ImportManager {
 
     private final Logger logger;
+    private final Permission permission;
+    private final ClientCommunicationManager communicationManager;
 
     public ImportManager() {
         logger = MauveList.getInstance().getLogger();
+        permission = MauveList.getInstance().getPermission();
+        communicationManager = MauveList.getInstance().getCommunicationManager();
     }
 
     public void handleImport(UUID importID){
         // Collect Minecraft account data
-        logger.info("Minecraft user data collected...");
+        logger.info("Starting user data collection...");
+        List<MinecraftImportRecord> minecraftImportRecords = new ArrayList<>();
+
+        String world = Bukkit.getWorlds().getFirst().getName();
+
+        for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
+            // Filter out null UUIDs
+            if (!player.getUniqueId().equals(new UUID(0L, 0L))) {
+                UUID uuid = player.getUniqueId();
+                String name = player.getName();
+                boolean isMember = permission.playerInGroup(world, player, "member");
+
+                String discordUserIdString = DiscordSRV.getPlugin().getAccountLinkManager().getDiscordId(uuid);
+                Long discordUserID = discordUserIdString == null ? null : Long.valueOf(discordUserIdString);
+
+                MinecraftImportRecord record = new MinecraftImportRecord(uuid, name, isMember, discordUserID);
+
+                minecraftImportRecords.add(record);
+            }
+        }
+        logger.info("User data collected successfully!");
 
         // Submit records
-        logger.info("Records submitted...");
+        MinecraftImportRequest minecraftImportRequest = new MinecraftImportRequest(minecraftImportRecords);
+        communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), minecraftImportRequest))
+                .thenAccept(success -> {
+                    if (success) {
+                        logger.info("User data sent successfully!");
+                    }
+                    else {
+                        logger.warning("Failed to send user data!");
+                    }
+                });
     }
 }
