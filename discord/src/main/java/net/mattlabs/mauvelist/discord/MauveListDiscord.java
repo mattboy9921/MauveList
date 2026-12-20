@@ -69,7 +69,7 @@ public class MauveListDiscord {
             clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.DISCORD, logger, configurateManager);
 
             importManager = new ImportManager();
-            clientCommunicationManager.setInputHandler(importManager::handleImport);
+            clientCommunicationManager.setImportHandler(importManager::handleImport);
 
             initializeDiscord();
         }

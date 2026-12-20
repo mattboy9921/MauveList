@@ -6,6 +6,7 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import net.mattlabs.mauvelist.common.communication.ClientCommunicationManager;
 import net.mattlabs.mauvelist.common.communication.Endpoints;
+import net.mattlabs.mauvelist.common.communication.RequestResult;
 import net.mattlabs.mauvelist.common.records.ApiRequest;
 import net.mattlabs.mauvelist.common.records.DiscordImportRecord;
 import net.mattlabs.mauvelist.common.records.DiscordImportRequest;
@@ -36,8 +37,18 @@ public class ImportManager {
         long guildID = MauveListDiscord.getInstance().getConfig().getGuildID();
         Guild guild = jda.getGuildById(guildID);
 
+        if (guild == null) {
+            logger.warning("Configured guild not found!");
+            return;
+        }
+
         long memberRoleID = MauveListDiscord.getInstance().getConfig().getMemberRoleID();
         Role memberRole = guild.getRoleById(memberRoleID);
+
+        if (memberRole == null) {
+            logger.warning("Configured membership role not found!");
+            return;
+        }
 
         guild.loadMembers().onSuccess(members -> {
             for (Member member : members) {
@@ -47,20 +58,21 @@ public class ImportManager {
 
                 discordImportRecords.add(new DiscordImportRecord(discordUserID, discordUsername, isMember));
             }
+
+            // Submit records
+            DiscordImportRequest discordImportRequest = new DiscordImportRequest(discordImportRecords);
+            communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), discordImportRequest), false)
+                    .thenAccept(result -> {
+                        if (result == RequestResult.SUCCESS) {
+                            logger.info("User data sent successfully!");
+                        }
+                        else {
+                            logger.warning("Failed to send user data!");
+                        }
+                    });
+
         }).onError(error -> {
             logger.warning("Failed to load guild members.");
         });
-
-        // Submit records
-        DiscordImportRequest discordImportRequest = new DiscordImportRequest(discordImportRecords);
-        communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), discordImportRequest))
-                .thenAccept(success -> {
-                    if (success) {
-                        logger.info("User data sent successfully!");
-                    }
-                    else {
-                        logger.warning("Failed to send user data!");
-                    }
-                });
     }
 }

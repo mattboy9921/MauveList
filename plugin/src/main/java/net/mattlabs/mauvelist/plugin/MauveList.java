@@ -56,7 +56,7 @@ public class MauveList extends JavaPlugin {
             clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.MINECRAFT, logger, configurateManager);
 
             importManager = new ImportManager();
-            clientCommunicationManager.setInputHandler(importManager::handleImport);
+            clientCommunicationManager.setImportHandler(importManager::handleImport);
 
             // Register listeners
             getServer().getPluginManager().registerEvents(new JoinListener(), this);

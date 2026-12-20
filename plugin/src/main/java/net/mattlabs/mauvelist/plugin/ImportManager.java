@@ -3,6 +3,7 @@ package net.mattlabs.mauvelist.plugin;
 import github.scarsz.discordsrv.DiscordSRV;
 import net.mattlabs.mauvelist.common.communication.ClientCommunicationManager;
 import net.mattlabs.mauvelist.common.communication.Endpoints;
+import net.mattlabs.mauvelist.common.communication.RequestResult;
 import net.mattlabs.mauvelist.common.records.ApiRequest;
 import net.mattlabs.mauvelist.common.records.MinecraftImportRecord;
 import net.mattlabs.mauvelist.common.records.MinecraftImportRequest;
@@ -27,7 +28,11 @@ public class ImportManager {
         communicationManager = MauveList.getInstance().getCommunicationManager();
     }
 
-    public void handleImport(UUID importID){
+    public void handleImport(UUID importID) {
+        Bukkit.getScheduler().runTask(MauveList.getInstance(), () -> collectAndSubmitImport(importID));
+    }
+
+    public void collectAndSubmitImport(UUID importID){
         // Collect Minecraft account data
         logger.info("Starting user data collection...");
         List<MinecraftImportRecord> minecraftImportRecords = new ArrayList<>();
@@ -35,7 +40,7 @@ public class ImportManager {
         String world = Bukkit.getWorlds().getFirst().getName();
 
         for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
-            // Filter out null UUIDs
+            // Filter out zero value UUIDs
             if (!player.getUniqueId().equals(new UUID(0L, 0L))) {
                 UUID uuid = player.getUniqueId();
                 String name = player.getName();
@@ -53,9 +58,9 @@ public class ImportManager {
 
         // Submit records
         MinecraftImportRequest minecraftImportRequest = new MinecraftImportRequest(minecraftImportRecords);
-        communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), minecraftImportRequest))
-                .thenAccept(success -> {
-                    if (success) {
+        communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), minecraftImportRequest), false)
+                .thenAccept(result -> {
+                    if (result == RequestResult.SUCCESS) {
                         logger.info("User data sent successfully!");
                     }
                     else {

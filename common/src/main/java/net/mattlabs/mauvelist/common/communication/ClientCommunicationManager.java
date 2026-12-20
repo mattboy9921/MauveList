@@ -40,7 +40,7 @@ public class ClientCommunicationManager {
     private volatile Instant lastWebSocketPing, lastWebSocketResponse;
     private final AtomicBoolean webSocketConnecting, synchronizing;
     private final ClientType clientType;
-    private Consumer<UUID> importHandler;
+    private volatile Consumer<UUID> importHandler;
 
     public ClientCommunicationManager(String baseUrl, String clientID, ClientType clientType,
                                       Logger logger, ConfigurateManager configurateManager) {
@@ -117,8 +117,8 @@ public class ClientCommunicationManager {
 
         healthCheck = scheduler.scheduleAtFixedRate(() -> {
             sendHealthCheckRequest()
-                    .thenAccept(success -> {
-                        if (success && webSocketPing()) {
+                    .thenAccept(result -> {
+                        if (result == RequestResult.SUCCESS && webSocketPing()) {
                             if (healthStatus != HealthStatus.HEALTHY) {
                                 healthStatus = HealthStatus.HEALTHY;
                                 logger.info("Connection Health - Successfully connected to MauveList API");
@@ -146,8 +146,22 @@ public class ClientCommunicationManager {
 
             // Recursively process requests
             processNextQueuedRequest()
-                    .thenRun(() -> logger.info("API sync completed!"))
-                    .whenComplete((result, error) -> synchronizing.set(false));
+                    .whenComplete((result, error) -> {
+                        try {
+                            if (error != null) {
+                                logger.warning("API sync failed: " + error.getMessage());
+                            }
+                            else if (!queue.getQueuedRequests().isEmpty()) {
+                                logger.info("API sync incomplete. Pending requests remain.");
+                            }
+                            else {
+                                logger.info("API sync completed!");
+                            }
+                        }
+                        finally {
+                            synchronizing.set(false);
+                        }
+                    });
         }
     }
 
@@ -157,9 +171,12 @@ public class ClientCommunicationManager {
 
         if (request != null) {
             return sendQueuedRequest(request.url(), request.requestType(), request.body())
-                    .thenCompose(success -> {
-                        // Request failed
-                        if (!success) return CompletableFuture.completedFuture(null);
+                    .thenCompose(result -> {
+                        // Request failed but can retry
+                        if (result == RequestResult.RETRYABLE_FAILURE) return CompletableFuture.completedFuture(null);
+
+                        // Request failed permanently
+                        if (result == RequestResult.PERMANENT_FAILURE) logger.warning("Discarding permanently failed queued request: " + request.url());
 
                         // Request succeeded, remove it from the queue
                         queue.getQueuedRequests().poll();
@@ -173,36 +190,40 @@ public class ClientCommunicationManager {
         }
     }
 
-    private <T> CompletableFuture<Boolean> sendGetRequest(ApiRequest<T> request) {
+    private <T> CompletableFuture<RequestResult> sendGetRequest(ApiRequest<T> request) {
         String url = baseUrl + request.endpoint();
 
         return sendRequest(url, RequestType.GET, null, true);
     }
 
-    public <T> CompletableFuture<Boolean> sendPostRequest(ApiRequest<T> request) {
+    public <T> CompletableFuture<RequestResult> sendPostRequest(ApiRequest<T> request) {
+        return sendPostRequest(request, true);
+    }
+
+    public <T> CompletableFuture<RequestResult> sendPostRequest(ApiRequest<T> request, boolean queueOnFailure) {
         try {
             String url = baseUrl + request.endpoint();
             String body = request.body() == null ? null : mapper.writeValueAsString(request.body());
 
-            return sendRequest(url, RequestType.POST, body, true);
+            return sendRequest(url, RequestType.POST, body, queueOnFailure);
         }
         catch (JsonProcessingException e) {
             logger.severe("Error processing JSON for request: " + e.getMessage());
-            return CompletableFuture.completedFuture(false);
+            return CompletableFuture.completedFuture(RequestResult.PERMANENT_FAILURE);
         }
     }
 
-    private CompletableFuture<Boolean> sendHealthCheckRequest() {
+    private CompletableFuture<RequestResult> sendHealthCheckRequest() {
         String url = baseUrl + "/api/v1/health";
 
         return sendRequest(url, RequestType.GET, null, false);
     }
 
-    private CompletableFuture<Boolean> sendQueuedRequest(String url, RequestType requestType, String body) {
+    private CompletableFuture<RequestResult> sendQueuedRequest(String url, RequestType requestType, String body) {
         return sendRequest(url, requestType, body, false);
     }
 
-    private CompletableFuture<Boolean> sendRequest(String url, RequestType requestType, String body, boolean queueOnFailure) {
+    private CompletableFuture<RequestResult> sendRequest(String url, RequestType requestType, String body, boolean queueOnFailure) {
         // Build request
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -225,19 +246,36 @@ public class ClientCommunicationManager {
         // Try to send the request and return the result
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> {
-                    if (response.statusCode() >= 200 && response.statusCode() < 300) return true;
-                    else {
-                        if (healthy) logger.warning("Received response from MauveList API: " + response.body());
-                        if (queueOnFailure && requestType == RequestType.POST) addRequestToQueue(url, requestType, body);
-                        return false;
+                    int statusCode = response.statusCode();
+                    if (statusCode >= 200 && statusCode < 300) return RequestResult.SUCCESS;
+
+                    if (healthy) logger.warning("Received response from MauveList API: " + response.body());
+
+                    if (isRetryable(statusCode)) {
+                        if (queueOnFailure && requestType == RequestType.POST) {
+                            addRequestToQueue(url, requestType, body);
+                        }
+
+                        return RequestResult.RETRYABLE_FAILURE;
                     }
+
+                    return RequestResult.PERMANENT_FAILURE;
 
                 })
                 .exceptionally(throwable -> {
                     if (healthy) logger.warning("Failed to communicate with MauveList API: " + throwable.getMessage());
+
                     if (queueOnFailure && requestType == RequestType.POST) addRequestToQueue(url, requestType, body);
-                    return false;
+
+                    return RequestResult.RETRYABLE_FAILURE;
                 });
+    }
+
+    private boolean isRetryable(int statusCode) {
+        return switch (statusCode) {
+            case 502, 503, 504 -> true;
+            default -> false;
+        };
     }
 
     public void shutdown() {
@@ -378,7 +416,7 @@ public class ClientCommunicationManager {
         return Duration.between(lastWebSocketResponse, Instant.now()).getSeconds() < 30;
     }
 
-    public void setInputHandler(Consumer<UUID> importHandler) {
+    public void setImportHandler(Consumer<UUID> importHandler) {
         this.importHandler = importHandler;
     }
 }
