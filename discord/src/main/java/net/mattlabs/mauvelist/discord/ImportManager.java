@@ -23,8 +23,7 @@ public class ImportManager {
 
     public ImportManager() {
         logger = MauveListDiscord.getInstance().getLogger();
-        // Todo rename method to getCommunicationManager
-        communicationManager = MauveListDiscord.getInstance().getClientCommunicationManager();
+        communicationManager = MauveListDiscord.getInstance().getCommunicationManager();
     }
 
     public void handleImport(UUID importID){

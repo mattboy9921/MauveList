@@ -26,7 +26,7 @@ public class MauveListDiscord {
     private Config config;
     private final Path dataFolder;
     private ConfigurateManager configurateManager;
-    private ClientCommunicationManager clientCommunicationManager;
+    private ClientCommunicationManager communicationManager;
     private JDA jda;
     private final AtomicBoolean stopping = new AtomicBoolean(false);
     private static MauveListDiscord instance;
@@ -66,14 +66,14 @@ public class MauveListDiscord {
             String baseURL = "http://" + hostname + ":" + port;
             String clientID = config.getConnection().getClientID();
 
-            clientCommunicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.DISCORD, logger, configurateManager);
+            communicationManager = new ClientCommunicationManager(baseURL, clientID, ClientType.DISCORD, logger, configurateManager);
 
             importManager = new ImportManager();
-            clientCommunicationManager.setImportHandler(importManager::handleImport);
+            communicationManager.setImportHandler(importManager::handleImport);
 
             initializeDiscord();
 
-            clientCommunicationManager.start();
+            communicationManager.start();
         }
         catch (Exception e) {
             logger.log(Level.SEVERE, "MauveList Discord bot startup failed!", e);
@@ -88,7 +88,7 @@ public class MauveListDiscord {
         if (stopping.compareAndSet(false, true)) {
             logger.info("Stopping MauveList Discord bot...");
 
-            if (clientCommunicationManager != null) clientCommunicationManager.shutdown();
+            if (communicationManager != null) communicationManager.shutdown();
             if (jda != null) jda.shutdown();
 
             logger.info("MauveList Discord bot stopped!");
@@ -127,8 +127,8 @@ public class MauveListDiscord {
         return instance;
     }
 
-    public ClientCommunicationManager getClientCommunicationManager() {
-        return clientCommunicationManager;
+    public ClientCommunicationManager getCommunicationManager() {
+        return communicationManager;
     }
 
     public JDA getJda() {

@@ -9,10 +9,10 @@ import net.mattlabs.mauvelist.discord.MauveListDiscord;
 
 public class SlashCommandListener extends ListenerAdapter {
 
-    private final ClientCommunicationManager clientCommunicationManager;
+    private final ClientCommunicationManager communicationManager;
 
     public SlashCommandListener() {
-        clientCommunicationManager = MauveListDiscord.getInstance().getClientCommunicationManager();
+        communicationManager = MauveListDiscord.getInstance().getCommunicationManager();
     }
 
     @Override
@@ -20,7 +20,7 @@ public class SlashCommandListener extends ListenerAdapter {
         switch(event.getName()) {
             case "import":
                 event.deferReply(true).queue(hook -> {
-                    clientCommunicationManager.sendPostRequest(new ApiRequest<Void>(Endpoints.initiateImport()));
+                    communicationManager.sendPostRequest(new ApiRequest<Void>(Endpoints.initiateImport()));
 
                     hook.sendMessage("MauveList user data import requested.").queue();
                 });

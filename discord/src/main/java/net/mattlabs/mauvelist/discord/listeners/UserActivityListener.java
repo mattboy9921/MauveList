@@ -23,10 +23,10 @@ import java.time.Instant;
 
 public class UserActivityListener extends ListenerAdapter {
 
-    private final ClientCommunicationManager clientCommunicationManager;
+    private final ClientCommunicationManager communicationManager;
 
     public UserActivityListener() {
-        clientCommunicationManager = MauveListDiscord.getInstance().getClientCommunicationManager();
+        communicationManager = MauveListDiscord.getInstance().getCommunicationManager();
     }
 
     // Messages
@@ -97,7 +97,7 @@ public class UserActivityListener extends ListenerAdapter {
             DiscordActivityRequest discordActivityRequest = new DiscordActivityRequest(user.getName(), Instant.now());
             ApiRequest<DiscordActivityRequest> request = new ApiRequest<>(Endpoints.discordActivity(user.getIdLong()), discordActivityRequest);
 
-            clientCommunicationManager.sendPostRequest(request);
+            communicationManager.sendPostRequest(request);
         }
     }
 }
