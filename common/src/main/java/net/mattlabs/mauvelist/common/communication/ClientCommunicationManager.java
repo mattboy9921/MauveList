@@ -23,6 +23,7 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class ClientCommunicationManager {
@@ -335,10 +336,20 @@ public class ClientCommunicationManager {
                                 case IMPORT:
                                     UUID importID = mapper.convertValue(notification.body(), UUID.class);
 
+                                    if (importID == null) {
+                                        logger.warning("Import notification is missing an import ID!");
+                                        break;
+                                    }
+
                                     logger.info("MauveList API notified import initialized! Import ID: " + importID);
 
                                     if (importHandler != null) {
-                                        importHandler.accept(importID);
+                                        try {
+                                            importHandler.accept(importID);
+                                        }
+                                        catch (RuntimeException e) {
+                                            logger.log(Level.WARNING, "Failed to handle import: " + importID, e);
+                                        }
                                     }
 
                                     break;
