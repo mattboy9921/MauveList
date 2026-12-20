@@ -90,8 +90,12 @@ public class MauveList extends JavaPlugin {
             throw new IllegalStateException("Vault dependency not found!");
 
         RegisteredServiceProvider<Permission> permissionProvider = getServer().getServicesManager().getRegistration(Permission.class);
+
+        if (permissionProvider == null) {
+            throw new IllegalStateException("Vault permissions provider not found!");
+        }
+
         permission = permissionProvider.getProvider();
-        if (permission == null) throw new IllegalStateException("Vault initialization failed!");
 
         logger.info("Vault initialized!");
     }
