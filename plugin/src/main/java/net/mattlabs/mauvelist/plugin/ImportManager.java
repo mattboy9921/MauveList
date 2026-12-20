@@ -28,33 +28,53 @@ public class ImportManager {
         communicationManager = MauveList.getInstance().getCommunicationManager();
     }
 
+    private record PlayerData(OfflinePlayer player, UUID uuid, String username) {}
+
     public void handleImport(UUID importID) {
-        Bukkit.getScheduler().runTask(MauveList.getInstance(), () -> collectAndSubmitImport(importID));
+        // Collect Minecraft data on main thread
+        Bukkit.getScheduler().runTask(MauveList.getInstance(), () -> {
+            logger.info("Starting user data collection...");
+
+            String world = Bukkit.getWorlds().getFirst().getName();
+
+            List<PlayerData> players = new ArrayList<>();
+
+            for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
+                UUID uuid = player.getUniqueId();
+                String username = player.getName();
+
+                // Filter out zero value UUIDs
+                if (!player.getUniqueId().equals(new UUID(0L, 0L))) {
+                    players.add(new PlayerData(player, uuid, username));
+                }
+            }
+
+            // Collect permissions and Discord data asynchronously and send request
+            Bukkit.getScheduler().runTaskAsynchronously(MauveList.getInstance(), () -> collectAndSubmitImport(importID, world, players));
+        });
     }
 
-    public void collectAndSubmitImport(UUID importID){
-        // Collect Minecraft account data
-        logger.info("Starting user data collection...");
+    public void collectAndSubmitImport(UUID importID, String world, List<PlayerData> players) {
+        // Build Minecraft account records
         List<MinecraftImportRecord> minecraftImportRecords = new ArrayList<>();
 
-        String world = Bukkit.getWorlds().getFirst().getName();
+        for (PlayerData player : players) {
+            UUID uuid = player.uuid();
+            String username = player.username();
 
-        for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
-            // Filter out zero value UUIDs
-            if (!player.getUniqueId().equals(new UUID(0L, 0L))) {
-                UUID uuid = player.getUniqueId();
-                String name = player.getName();
-                boolean isMember = permission.playerInGroup(world, player, "member");
+            // Get group permissions
+            boolean isMember = permission.playerInGroup(world, player.player(), "member");
 
-                String discordUserIdString = DiscordSRV.getPlugin().getAccountLinkManager().getDiscordId(uuid);
-                Long discordUserID = discordUserIdString == null ? null : Long.valueOf(discordUserIdString);
+            // Get Discord account linking
+            String discordUserIdString = DiscordSRV.getPlugin().getAccountLinkManager().getDiscordId(uuid);
+            Long discordUserID = discordUserIdString == null ? null : Long.valueOf(discordUserIdString);
 
-                MinecraftImportRecord record = new MinecraftImportRecord(uuid, name, isMember, discordUserID);
+            MinecraftImportRecord record = new MinecraftImportRecord(uuid, username, isMember, discordUserID);
 
-                minecraftImportRecords.add(record);
-            }
+            minecraftImportRecords.add(record);
         }
-        logger.info("User data collected successfully!");
+
+        logger.info("User data collected successfully! Total records: " + minecraftImportRecords.size());
 
         // Submit records
         MinecraftImportRequest minecraftImportRequest = new MinecraftImportRequest(minecraftImportRecords);
