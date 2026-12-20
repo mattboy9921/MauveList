@@ -72,6 +72,8 @@ public class MauveListDiscord {
             clientCommunicationManager.setImportHandler(importManager::handleImport);
 
             initializeDiscord();
+
+            clientCommunicationManager.start();
         }
         catch (Exception e) {
             logger.log(Level.SEVERE, "MauveList Discord bot startup failed!", e);

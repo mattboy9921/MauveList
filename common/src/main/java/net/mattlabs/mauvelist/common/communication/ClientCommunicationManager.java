@@ -69,10 +69,12 @@ public class ClientCommunicationManager {
         // Communication Queue
         initializeQueue();
 
+        logger.info("Communication initialized!");
+    }
+
+    public void start() {
         // Health check
         initializeHealthCheck();
-
-        logger.info("Communication initialized!");
     }
 
     private void initializeQueue() {
@@ -283,7 +285,7 @@ public class ClientCommunicationManager {
 
         if (webSocket != null && !webSocket.isInputClosed() && !webSocket.isOutputClosed())
             webSocket.sendClose(1000, "MauveList plugin shutting down");
-        healthCheck.cancel(false);
+        if (healthCheck != null) healthCheck.cancel(false);
         scheduler.shutdown();
         saveQueue();
 

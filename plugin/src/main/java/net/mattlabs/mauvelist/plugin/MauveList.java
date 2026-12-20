@@ -63,6 +63,8 @@ public class MauveList extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new LeaveListener(), this);
 
             initializeCommands();
+
+            clientCommunicationManager.start();
         }
         catch (Exception e) {
             logger.log(Level.SEVERE, "MauveList plugin startup failed!", e);
