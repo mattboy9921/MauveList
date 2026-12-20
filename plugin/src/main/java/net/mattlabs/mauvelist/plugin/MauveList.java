@@ -39,6 +39,7 @@ public class MauveList extends JavaPlugin {
 
         try {
             initializeVault();
+            initializeDiscordSRV();
 
             configurateManager = new ConfigurateManager(getDataFolder(), getLogger());
             config = ConfigTools.initializeConfig(
