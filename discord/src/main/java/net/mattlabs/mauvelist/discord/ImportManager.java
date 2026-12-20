@@ -59,6 +59,8 @@ public class ImportManager {
                 discordImportRecords.add(new DiscordImportRecord(discordUserID, discordUsername, isMember));
             }
 
+            logger.info("User data collected successfully! Total records: " + discordImportRecords.size());
+
             // Submit records
             DiscordImportRequest discordImportRequest = new DiscordImportRequest(discordImportRecords);
             communicationManager.sendPostRequest(new ApiRequest<>(Endpoints.importData(importID), discordImportRequest), false)
