@@ -54,7 +54,7 @@ public class ImportManager {
         });
     }
 
-    public void collectAndSubmitImport(UUID importID, String world, List<PlayerData> players) {
+    private void collectAndSubmitImport(UUID importID, String world, List<PlayerData> players) {
         // Build Minecraft account records
         List<MinecraftImportRecord> minecraftImportRecords = new ArrayList<>();
 
